@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# Original local model runs and machine-specific integrations remain local.
+/benchmarks/results/
+/benchmarks/README.md
+/benchmarks/qwen_inference.py
+/benchmarks/run_baseline.py
+/benchmarks/report_baseline.py
+/benchmarks/replay_audit.py
+/benchmarks/interactive/verification/
