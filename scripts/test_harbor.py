@@ -1,0 +1,95 @@
+"""Host-side integration checks with the same scripts used in the containers."""
+import json
+import os
+import subprocess
+import sys
+from urllib.request import urlopen
+
+import pytest
+
+from prepare_harbor import TASK, prepare
+
+
+@pytest.fixture
+def staged(tmp_path):
+    run = prepare(tmp_path)
+    task = run / TASK
+    work = task / "environment"
+    env = dict(os.environ, QCAL_CLIENT_DIR=str(work / "client"),
+               QCAL_RECORD_DIR=str(run / "private"), QCAL_LOG_DIR=str(run / "logs"))
+    # Use a random loopback port and the staged simulator sources only.
+    server = subprocess.Popen(
+        [sys.executable, "-u", "-c",
+         "import server, sys; server.serve(('127.0.0.1', 0), sys.argv[1])", str(run / "private")],
+        cwd=work / "simulator", env=env, stdout=subprocess.PIPE, text=True)
+    try:
+        port = int(server.stdout.readline())
+        env["QCAL_URL"] = f"http://127.0.0.1:{port}"
+        yield run, task, env
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+def read_state(env):
+    with urlopen(env["QCAL_URL"] + "/state", timeout=10) as r:
+        return json.load(r)
+
+
+def act(env, data):
+    proc = subprocess.run([sys.executable, env["QCAL_CLIENT_DIR"] + "/measurement.py", "act"],
+                          env=env, input=json.dumps(data), capture_output=True, text=True,
+                          timeout=60)
+    return json.loads(proc.stdout)
+
+
+def grade(staged):
+    run, task, env = staged
+    subprocess.run([task / "tests/test.sh"], env=env, check=True, timeout=10)
+    logs = run / "logs"
+    return int((logs / "reward.txt").read_text()), json.loads((logs / "metrics.json").read_text())
+
+
+def test_oracle_and_lock(staged):
+    run, task, env = staged
+    view = read_state(env)
+    assert set(view) == {"observation", "search_actions", "decisions_remaining"}
+    assert view["decisions_remaining"] == 5
+    assert not {"seed", "truth", "stratum", "reward"} & view["observation"].keys()
+    subprocess.run([task / "solution/solve.sh"], check=True, env=env, timeout=120)
+    assert read_state(env) == {"closed": True}
+    path = run / "private/record.json"
+    before = path.read_bytes()
+    assert act(env, {"action": "request_review", "reason_code": "model_mismatch"}) == {
+        "closed": True, "error": "episode_terminated"}
+    assert path.read_bytes() == before
+    reward, metrics = grade(staged)
+    assert reward == 1 and metrics["relative_error"] <= .02
+    assert metrics["scans"] == 1 and metrics["verification_shots"] == 8192
+    assert metrics["total_shots"] == 5 * 256 + 16 * 128 + 8192
+    print(metrics)
+
+
+def test_invalid_budget_and_no_submission(staged):
+    run, task, env = staged
+    assert grade(staged)[0] == 0
+    result = act(env, {"action": "scan", "amplitudes": [i/10 for i in range(10)],
+                       "shots_per_point": 512})
+    assert result == {"closed": True, "error": "search_budget_exceeded"}
+    assert grade(staged)[0] == 0
+    assert read_state(env) == {"closed": True}
+
+
+def test_unqualified_submission(staged):
+    _, _, env = staged
+    result = act(env, {"action": "submit", "a_pi": .35, "evidence_scan_ids": ["scan-001"]})
+    assert result == {"closed": True}
+    reward, metrics = grade(staged)
+    assert reward == 0 and metrics["verification_shots"] == 0
+
+
+def test_missing_record_is_a_fault(tmp_path):
+    run = prepare(tmp_path)
+    env = dict(os.environ, QCAL_RECORD_DIR=str(run / "private"), QCAL_LOG_DIR=str(run / "logs"))
+    proc = subprocess.run([run / TASK / "tests/test.sh"], env=env, capture_output=True)
+    assert proc.returncode != 0 and not (run / "logs/reward.txt").exists()

@@ -10,3 +10,6 @@ __pycache__/
 /benchmarks/report_baseline.py
 /benchmarks/replay_audit.py
 /benchmarks/interactive/verification/
+
+# Staged Harbor tasks, per-trial simulator records and local logs
+/.harbor/
