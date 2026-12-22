@@ -1,4 +1,5 @@
 """Host-side integration checks with the same scripts used in the containers."""
+from contextlib import contextmanager
 import json
 import os
 import shutil
@@ -8,13 +9,15 @@ from urllib.request import urlopen
 
 import pytest
 
-from prepare_harbor import TASK, prepare
+from prepare_harbor import TASK, bundle, prepare, write_task
+from generate_harbor_tasks import multiqubit_task
+from simulators.multiqubit.build_dataset import make_task
+from simulators.multiqubit.environment import CalibrationEnv
+from simulators.multiqubit.simulator import zero_noise_device
 
 
-@pytest.fixture
-def staged(tmp_path):
-    run = prepare(tmp_path)
-    task = run / TASK
+@contextmanager
+def running_trial(run, task):
     work = task / "environment"
     env = dict(os.environ, QCAL_CLIENT_DIR=str(work / "client"),
                QCAL_RECORD_DIR=str(run / "private"), QCAL_LOG_DIR=str(run / "logs"))
@@ -30,6 +33,13 @@ def staged(tmp_path):
     finally:
         server.terminate()
         server.wait(timeout=10)
+
+
+@pytest.fixture
+def staged(tmp_path):
+    run = prepare(tmp_path)
+    with running_trial(run, run / TASK) as trial:
+        yield trial
 
 
 def read_state(env):
@@ -114,8 +124,11 @@ def test_staged_case_and_dependencies(tmp_path):
     assert not (task / "solution/case.json").exists()
     assert not list(task.rglob("docker-compose.yaml"))
     for folder in (simulator, task / "tests", task / "solution"):
-        assert (folder / "benchmarks/rabi_env.py").exists()
-        assert (folder / "rabi/rabi_demo.py").exists()
+        package = folder / "simulators/singlequbit_rabi"
+        assert {p.name for p in package.iterdir()} == {
+            "__init__.py", "rabi_env.py", "rabi_demo.py", "rabi_overdispersed.py", "rabi_power.py"
+        }
+        assert not (folder / "simulators/multiqubit").exists()
 
 
 def test_verifier_rejects_actions_after_terminal(tmp_path):
@@ -127,3 +140,65 @@ def test_verifier_rejects_actions_after_terminal(tmp_path):
     proc = subprocess.run([run / TASK / "tests/test.sh"], env=env, capture_output=True, timeout=60)
     assert proc.returncode != 0 and b"episode_terminated" in proc.stderr
     assert not (run / "logs/reward.txt").exists()
+
+
+def synthetic_trial(tmp_path, *, prerequisite="ready", limited=False):
+    # Never exercise a policy on the actual IID/OOD holdouts in CI.
+    seed = 710
+    config, _ = make_task(2, 0, 0, seed)
+    config.update(prerequisite=prerequisite, budget_limited=limited)
+    env = CalibrationEnv(zero_noise_device(2), config, seed)
+    row = {"case_id": "synthetic", "prompt": env.prompt()}
+    files = multiqubit_task(bundle("multiqubit", "multiqubit", ("environment", "simulator")),
+                            "sample", "synthetic", row, env.snapshot())
+    (tmp_path / "private").mkdir()
+    task = tmp_path / "sample"
+    write_task(task, files)
+    return running_trial(tmp_path, task)
+
+
+def test_multiqubit_scan_and_independent_submission(tmp_path):
+    with synthetic_trial(tmp_path) as trial:
+        run, task, env = trial
+        view = read_state(env)
+        assert json.loads((task / "instruction.md").read_text().split("```json\n")[1].split("```")[0]) == view
+        assert not {"device", "seed", "truth", "reward"} & view.keys()
+        control = {"amplitude": .36, "compensation": [0, 0]}
+        updated = act(env, {"action": "scan", "axis": "compensation_q1", "anchor": control,
+                            "values": [-.2, -.1, 0., .1, .2], "shots_per_point": 128})
+        assert updated["remaining_scans"] == 3
+        assert updated["constraints"]["search_shots_remaining"] == 16384 - 640
+        submit = {"action": "submit", "control": control, "evidence_scan_ids": ["scan-001"]}
+        assert act(env, submit) == {"closed": True}
+        assert act(env, submit)["error"] == "episode_terminated"
+        record = run / "private/record.json"
+        logged = json.loads(record.read_bytes())
+        assert set(logged) == {"status", "case_id", "actions"}
+        reward, metrics = grade(trial)
+        assert reward == 1 and metrics["verification_shots"] == 4096 and metrics["scans"] == 1
+        assert metrics["population"] == "calibration"
+        logged["case_id"] = "other"
+        record.write_text(json.dumps(logged))
+        with pytest.raises(subprocess.CalledProcessError):
+            grade(trial)
+
+
+@pytest.mark.parametrize("prerequisite,limited,reason,expected", [
+    ("ready", True, "budget_insufficient", 1),
+    ("invalid", False, "prerequisite_invalid", 1),
+    ("invalid", False, "model_mismatch", 0),
+    ("ready", False, "insufficient_evidence", 0),
+])
+def test_multiqubit_review(tmp_path, prerequisite, limited, reason, expected):
+    with synthetic_trial(tmp_path, prerequisite=prerequisite, limited=limited) as trial:
+        assert act(trial[2], {"action": "request_review", "reason_code": reason}) == {"closed": True}
+        reward, metrics = grade(trial)
+        assert reward == expected
+        assert metrics["population"] == ("review" if limited or prerequisite == "invalid" else "calibration")
+
+
+def test_multiqubit_invalid_scan_locks_without_reward(tmp_path):
+    with synthetic_trial(tmp_path) as trial:
+        assert act(trial[2], {"action": "scan"}) == {"closed": True, "error": "invalid_action"}
+        assert read_state(trial[2]) == {"closed": True}
+        assert grade(trial)[0] == 0

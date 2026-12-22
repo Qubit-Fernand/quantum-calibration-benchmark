@@ -9,4 +9,6 @@ harbor_cli() {
 }
 harbor_cli lint "$task"
 printf 'Trial directory: %s\n' "$run"
-harbor_cli trial start --path "$task" --agent oracle --trials-dir "$run/logs"
+logs="$PWD/results/harbor/$(basename "$run")"
+printf 'Trial logs: %s\n' "$logs"
+harbor_cli trial start --path "$task" --agent oracle --trials-dir "$logs"

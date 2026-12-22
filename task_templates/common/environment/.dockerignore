@@ -1,0 +1,12 @@
+*
+!client/
+!client/measurement.py
+!simulator/
+!simulator/server.py
+!simulator/episode.py
+!simulator/case.json
+!simulator/private_case.json
+!simulator/simulators/
+!simulator/simulators/__init__.py
+!simulator/simulators/*/
+!simulator/simulators/*/*.py

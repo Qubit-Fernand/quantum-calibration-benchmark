@@ -2,14 +2,17 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
-# Original local model runs and machine-specific integrations remain local.
-/benchmarks/results/
-/benchmarks/README.md
-/benchmarks/qwen_inference.py
-/benchmarks/run_baseline.py
-/benchmarks/report_baseline.py
-/benchmarks/replay_audit.py
-/benchmarks/interactive/verification/
 
-# Staged Harbor tasks, per-trial simulator records and local logs
+# Machine-specific baseline runners and local compatibility links.
+/benchmarks/
+/docs/interactive/verification/
+
+# Only the guide is public. Keep run logs, snapshots and evaluator state local.
+/results/*
+!/results/README.md
 /.harbor/
+
+# Generated Harbor packages contain private simulator and verifier inputs.
+/tasks/
+**/evaluator_private/
+**/private_case.json

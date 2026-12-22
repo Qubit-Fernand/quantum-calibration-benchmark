@@ -1,13 +1,23 @@
 # Quantum Calibration Benchmark
 
-用于研究量子校准 Agent 的合成闭环评测环境与任务数据。当前覆盖单比特 Rabi 振幅校准，以及 1–3 比特系统中考虑串扰和噪声的局部布居翻转任务。所有场景为模拟数据，不是真机结果。
+用于研究量子校准 Agent 的合成闭环评测环境与任务数据。当前覆盖单比特 Rabi 振幅校准，以及 1–3 比特系统中考虑串扰和噪声的局部布居翻转任务。所有场景均采用合成数据。
 
-## 内容
+## 目录
 
-- `benchmarks/rabi_env.py`：单比特 Rabi 场景、动作和验收逻辑；`rabi/` 包含其数值分析依赖。
-- `multiqubit/`：密度矩阵模拟器、闭环环境、数据生成与检查代码。
-- `data/multiqubit-v1/`：首批合成任务的公开初始观测，按器件划分。
-- `benchmarks/figures/` 与 `benchmarks/interactive/`：Rabi 教学图与交互演示。
+| 路径 | 内容 |
+| --- | --- |
+| [simulators/singlequbit_rabi/](simulators/singlequbit_rabi/) | 单比特 Rabi 模拟、拟合、实验决策与验收 |
+| [simulators/multiqubit/](simulators/multiqubit/) | 多比特密度矩阵模拟器、闭环环境、数据生成与审计 |
+| [datasets/](datasets/README.md) | 评测前的题库，包含多比特任务的初始观测 |
+| [task_templates/](task_templates/) | 共享运行环境、单比特 Power Rabi 与多比特校准模板 |
+| `tasks/` | 本机生成的 540 道多比特 Harbor 测试题，含私有评测状态，Git 忽略整个目录 |
+| [results/](results/README.md) | 运行后产生的本地输出，日志与评测结果默认不纳入 Git |
+| [scripts/](scripts/) | Harbor 批量转换、单题组装、试跑、集成测试与教学图生成 |
+| [docs/](docs/) | [Rabi 教学图](docs/figures/README.md)和[交互实验台](docs/interactive/README.md) |
+
+## 多比特题库
+
+[datasets/multiqubit-v1/](datasets/multiqubit-v1/) 中的每一行都是提供给 Agent 的初始任务。这里的测量计数来自模拟初扫。模型运行后的得分、轨迹与统计结果单独存放。多比特测试题逐条转换为 Harbor 任务。单比特 Rabi 联调示例单独生成。
 
 | 多比特集合 | 合成器件 | 任务（episode） | 用途 |
 | --- | ---: | ---: | --- |
@@ -26,26 +36,59 @@
 
 ## 使用与验证
 
-依赖 Python、NumPy、SciPy；运行测试还需要 pytest。项目目录下运行：
+在仓库根目录安装 [Python 依赖](requirements.txt) 后，可以运行完整测试或单独检查各模块。完整测试包括模拟器与 Harbor 本机闭环测试，无需启动 Docker 引擎。
 
 ```bash
-python -m pytest -q multiqubit/test_multiqubit.py benchmarks/test_benchmark.py
+python -m pip install -r requirements.txt
+python -m pytest -q
+python -m pytest -q simulators/singlequbit_rabi
+python -m pytest -q simulators/multiqubit
 ```
 
-`multiqubit.build_dataset` 可生成完整的模拟数据及本地评估器状态；它还可生成教师示范，因此生成的内容不都属于评测集。公开数据只是原始数据中的初始任务子集，不附私有状态，不能直接恢复原始 540 个测试环境；如需完整闭环复现，应在本地重新生成数据并记录版本与随机种子。生成的测试环境一旦公开或用于调参，就不再是严格盲测。
+运行单比特示例，或生成一份小规模多比特数据并审计。每次生成请指定新的输出目录。
 
-## Harbor 单题试配
+```bash
+python -m simulators.singlequbit_rabi.rabi_demo run --output results/rabi-demo
+python -m simulators.multiqubit.build_dataset --groups 1 1 1 1 --output results/multiqubit-smoke
+python -m simulators.multiqubit.audit_dataset results/multiqubit-smoke
+```
 
-[首题题面](tasks/rabi-calibration-001/instruction.md)采用单比特 Power Rabi 初扫覆盖不足的合成开发场景。固定种子 821000，供联调使用，场景和实现均公开。不要把这道题的参考解通过率当作模型评测结果。
+`simulators.multiqubit.build_dataset` 可生成完整的模拟数据及本地评估器状态；它还可生成教师示范，因此生成的内容不都属于评测集。精确恢复这 540 道题需要配套的原始私有快照。自行生成新数据时应保留版本、随机种子和私有状态。生成的测试环境一旦公开或用于调参，就不再是严格盲测。
+
+## 批量生成多比特 Harbor 测试题
+
+[生成器](scripts/generate_harbor_tasks.py)将[公共运行环境](task_templates/common/)和[多比特模板](task_templates/multiqubit/)组装成可独立使用的任务。转换限定于 `test_iid` 和 `test_ood`，各 270 道。训练集与开发集不参与转换。
+
+1. 将环境变量 `QCAL_PRIVATE_ROOT` 指向对应的本机原始数据目录。该目录应包含 `sha256.json` 和两个测试集合下各自的 `evaluator_private/cases.jsonl`。
+2. 从仓库根目录执行下列命令。首次生成时 `tasks/` 应为空或不存在。已有任务时只运行第二条命令即可重新核验。
+
+```bash
+python scripts/generate_harbor_tasks.py --private-root "$QCAL_PRIVATE_ROOT"
+python scripts/generate_harbor_tasks.py --private-root "$QCAL_PRIVATE_ROOT" --check
+```
+
+生成前，脚本校验数据文件摘要，按 `case_id` 配对，并逐条比较从快照恢复的初始提示与公开提示。目录按原始 JSONL 行号命名，分别为 `tasks/multiqubit-iid-0001/` 至 `0270/` 和 `tasks/multiqubit-ood-0001/` 至 `0270/`。`tasks/manifest.jsonl` 记录任务名、集合与原始编号的对应关系。检查全部任务格式可运行以下命令。
+
+```bash
+uvx --python 3.12 --from harbor==0.31.0 harbor lint --select ALL tasks/multiqubit-*
+```
+
+**数据边界**　每题的 `environment/simulator/private_case.json` 和 `tests/private_case.json` 只包含本题编号和初始快照。Agent 通过回环测量服务查看公开状态并提交动作。独立评分器重放本题动作，拒绝跨题记录。生成目录、据此构建的镜像及其构建缓存均按私有数据处理，不要推送到公共仓库或公共镜像库。共享时仅分发模板、生成脚本和公开题库。平台导入前仍需做格式适配，并确认容器执行用户和文件权限。
+
+**判分**　[独立评分器](task_templates/multiqubit/tests/verify.py)将两类题分开记录。校准题要求 4,096 shots 独立验收的单侧 95% 精确二项下界达到 0.90，且模拟器含读出误差的精确联合成功概率也达到 0.90。应转人工的题按前置条件无效或验证预算不足匹配原因。分别报告校准成功率与正确转人工率，避免把两者合并为校准成功率。转换与静态检查不运行模型或教师策略，测试题不附参考策略。
+
+## Harbor 单比特联调示例
+
+[首题题面](task_templates/singlequbit-rabi/instruction.md)采用单比特 Power Rabi 初扫覆盖不足的合成开发场景。固定种子 821000，供联调使用，场景和实现均公开。不要把这道题的参考解通过率当作模型评测结果。
 
 仓库按 Harbor 标准定义 Task。平台通过适配接入 Harbor 任务，导入时只需对格式做少量转换，Task 定义保持不变。平台支持独立评分。
 
 当前使用一个任务沙箱运行 Agent 和测量服务，结束后再启动独立评分环境。任务无需自定义 Compose 文件或共享 Docker 卷。
 
-- [任务参数](tasks/rabi-calibration-001/task.toml)按 Harbor 0.31.0 的 schema 1.4 编写。Agent 时限 2 小时，独立评分时限 120 秒。模拟仪器时间和 shots 由实验协议另行计量。
-- [任务镜像](tasks/rabi-calibration-001/environment/Dockerfile)与[评分镜像](tasks/rabi-calibration-001/tests/Dockerfile)均基于固定摘要的 `python:3.11-slim-bookworm`，安装相同版本的 NumPy 和 SciPy。基础镜像在 Dockerfile 的 `FROM` 声明。`task.toml` 中的 `docker_image` 适合指向已构建的完整任务镜像，直接填入裸 Python 镜像会缺少客户端和启动配置。
-- [测量服务](tasks/rabi-calibration-001/environment/simulator/server.py)随任务镜像的 `ENTRYPOINT` 启动，监听 `127.0.0.1:8000`。服务以 `qcal` 用户运行，Agent 以 `agent` 用户操作 `/app/measurement.py`。模拟器源码和记录目录由 Linux 权限隔离。首次提交或转人工即锁定，非法动作立即终止。
-- Harbor 通过 `artifacts` 把 `/private/record.json` 交给[独立评分器](tasks/rabi-calibration-001/tests/verify.py)。该文件只记录动作、状态和非法动作原因。评分器用同一固定合成场景重放搜索动作，复核预算和证据，对合格提交执行一次 8 块独立验收。通过验收且相对误差 ≤ 2% 得 1 分。未提交或非法动作得 0 分，记录缺失或不一致会报错。结果写入 `/logs/verifier/reward.txt` 和 `metrics.json`。
+- [任务参数](task_templates/singlequbit-rabi/task.toml)按 Harbor 0.31.0 的 schema 1.4 编写。Agent 时限 2 小时，独立评分时限 120 秒。模拟仪器时间和 shots 由实验协议另行计量。
+- [任务镜像](task_templates/common/environment/Dockerfile)与[评分镜像](task_templates/common/tests/Dockerfile)均基于固定摘要的 `python:3.11-slim-bookworm`，安装相同版本的 NumPy 和 SciPy。基础镜像在 Dockerfile 的 `FROM` 声明。`task.toml` 中的 `docker_image` 适合指向已构建的完整任务镜像，直接填入裸 Python 镜像会缺少客户端和启动配置。
+- [测量服务](task_templates/common/environment/simulator/server.py)随任务镜像的 `ENTRYPOINT` 启动，监听 `127.0.0.1:8000`。服务以 `qcal` 用户运行，Agent 以 `agent` 用户操作 `/app/measurement.py`。模拟器源码和记录目录由 Linux 权限隔离。首次提交或转人工即锁定，非法动作立即终止。
+- Harbor 通过 `artifacts` 把 `/private/record.json` 交给[独立评分器](task_templates/singlequbit-rabi/tests/verify.py)。单比特记录包含动作、状态和非法动作原因。评分器用同一固定合成场景重放搜索动作，复核预算和证据，对合格提交执行一次 8 块独立验收。通过验收且相对误差 ≤ 2% 得 1 分。未提交或非法动作得 0 分，记录缺失或不一致会报错。结果写入 `/logs/verifier/reward.txt` 和 `metrics.json`。
 
 ### 本机检查与运行
 
@@ -55,7 +98,7 @@ python -m pytest -q multiqubit/test_multiqubit.py benchmarks/test_benchmark.py
 python -m pytest -q scripts/test_harbor.py
 ```
 
-[准备脚本](scripts/prepare_harbor.py)将任务模板和必要的数值源码组装到独立的 `.harbor/trial-*/rabi-calibration-001/` 中。模拟器、评分器和 Oracle 复用同一套数值源码。场景参数只打包进模拟器与评分器。**单独导出时使用组装后的目录**，直接复制 `tasks/` 会缺少数值依赖。以下静态检查需要 uv 和 Docker Compose。
+[准备脚本](scripts/prepare_harbor.py)将任务模板和必要的数值源码组装到独立的 `.harbor/trial-*/rabi-calibration-001/` 中。模拟器、评分器和 Oracle 复用同一套数值源码。场景参数只打包进模拟器与评分器。**单独导出时使用组装后的目录**，直接复制单比特模板会缺少数值依赖。以下静态检查需要 uv 和 Docker Compose。
 
 ```bash
 run=$(python scripts/prepare_harbor.py)
@@ -68,11 +111,11 @@ uvx --python 3.12 --from harbor==0.31.0 harbor lint --select ALL "$run/rabi-cali
 ./scripts/run_harbor_oracle.sh
 ```
 
-每次调用都会保留新的试跑目录和 `logs/`。准备脚本生成的是标准 Harbor 任务。接入平台时，以组装好的题目目录作为格式转换的输入，排除试跑日志。
+每次调用都会保留组装目录，试跑日志和得分写入 `results/harbor/<trial>/`。准备脚本生成的是标准 Harbor 任务。接入平台时，以组装好的题目目录作为格式转换的输入，排除试跑日志。
 
 ### 平台联调边界
 
-- 平台需要保留任务镜像的启动入口，按 `agent.user` 运行 Agent，并能让 Harbor 采集受保护的记录文件。若以 root 运行 Agent，同一沙箱内的文件权限无法保护场景参数。当前公开开发题仅供联调。
+- 平台需要保留任务镜像的启动入口，按 `agent.user` 运行 Agent，并能让 Harbor 采集受保护的记录文件。若以 root 运行 Agent，同一沙箱内的文件权限无法保护场景参数。公开单比特开发题仅供联调。
 - 当前参考策略通过本机回环接口完成任务，`network_mode = "no-network"`。若模型请求来自沙箱内部，接入时需要单独配置模型网关访问权限。外部推理无需在沙箱中加载模型权重。
 - 确定性重放只适用于这里的合成测量。真机评分需要保存可信的原始实验记录。
 
