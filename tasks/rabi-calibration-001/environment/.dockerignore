@@ -1,3 +1,10 @@
 *
 !client/
 !client/measurement.py
+!simulator/
+!simulator/server.py
+!simulator/case.json
+!simulator/benchmarks/
+!simulator/benchmarks/rabi_env.py
+!simulator/rabi/
+!simulator/rabi/*.py

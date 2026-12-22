@@ -1,6 +1,7 @@
 """Host-side integration checks with the same scripts used in the containers."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 from urllib.request import urlopen
@@ -45,7 +46,12 @@ def act(env, data):
 
 def grade(staged):
     run, task, env = staged
-    subprocess.run([task / "tests/test.sh"], env=env, check=True, timeout=10)
+    # Mirror Harbor's file-only handoff. No simulator working directory is shared.
+    transferred = run / "transferred"
+    transferred.mkdir(exist_ok=True)
+    shutil.copyfile(run / "private/record.json", transferred / "record.json")
+    subprocess.run([task / "tests/test.sh"], env=dict(env, QCAL_RECORD_DIR=str(transferred)),
+                   check=True, timeout=60)
     logs = run / "logs"
     return int((logs / "reward.txt").read_text()), json.loads((logs / "metrics.json").read_text())
 
@@ -60,11 +66,17 @@ def test_oracle_and_lock(staged):
     assert read_state(env) == {"closed": True}
     path = run / "private/record.json"
     before = path.read_bytes()
+    record = json.loads(before)
+    assert set(record) == {"actions", "status"}
+    assert record["status"] == "finished"
+    assert [a["action"] for a in record["actions"]] == ["scan", "submit"]
+    assert not any(k in record for k in ("state", "truth", "seed", "verification", "outcome"))
     assert act(env, {"action": "request_review", "reason_code": "model_mismatch"}) == {
         "closed": True, "error": "episode_terminated"}
     assert path.read_bytes() == before
     reward, metrics = grade(staged)
     assert reward == 1 and metrics["relative_error"] <= .02
+    assert metrics["relative_error"] == pytest.approx(.00919, abs=.0001)
     assert metrics["scans"] == 1 and metrics["verification_shots"] == 8192
     assert metrics["total_shots"] == 5 * 256 + 16 * 128 + 8192
     print(metrics)
@@ -93,3 +105,25 @@ def test_missing_record_is_a_fault(tmp_path):
     env = dict(os.environ, QCAL_RECORD_DIR=str(run / "private"), QCAL_LOG_DIR=str(run / "logs"))
     proc = subprocess.run([run / TASK / "tests/test.sh"], env=env, capture_output=True)
     assert proc.returncode != 0 and not (run / "logs/reward.txt").exists()
+
+
+def test_staged_case_and_dependencies(tmp_path):
+    task = prepare(tmp_path) / TASK
+    simulator = task / "environment/simulator"
+    assert (simulator / "case.json").read_bytes() == (task / "tests/case.json").read_bytes()
+    assert not (task / "solution/case.json").exists()
+    assert not list(task.rglob("docker-compose.yaml"))
+    for folder in (simulator, task / "tests", task / "solution"):
+        assert (folder / "benchmarks/rabi_env.py").exists()
+        assert (folder / "rabi/rabi_demo.py").exists()
+
+
+def test_verifier_rejects_actions_after_terminal(tmp_path):
+    run = prepare(tmp_path)
+    action = {"action": "request_review", "reason_code": "model_mismatch"}
+    record = {"status": "finished", "actions": [action, action], "reward": 1}
+    (run / "private/record.json").write_text(json.dumps(record))
+    env = dict(os.environ, QCAL_RECORD_DIR=str(run / "private"), QCAL_LOG_DIR=str(run / "logs"))
+    proc = subprocess.run([run / TASK / "tests/test.sh"], env=env, capture_output=True, timeout=60)
+    assert proc.returncode != 0 and b"episode_terminated" in proc.stderr
+    assert not (run / "logs/reward.txt").exists()

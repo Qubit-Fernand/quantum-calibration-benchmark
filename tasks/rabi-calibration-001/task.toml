@@ -1,4 +1,5 @@
 schema_version = "1.4"
+artifacts = ["/private/record.json"]
 
 [task]
 name = "quantum-calibration/rabi-calibration-001"
@@ -18,7 +19,7 @@ memory_mb = 4096
 storage_mb = 10240
 gpus = 0
 workdir = "/app"
-# Docker Compose confines this prototype to an internal network.
+network_mode = "no-network"
 
 [verifier]
 environment_mode = "separate"
@@ -26,5 +27,6 @@ timeout_sec = 120.0
 
 [verifier.environment]
 cpus = 1
-memory_mb = 512
+memory_mb = 1024
+network_mode = "no-network"
 workdir = "/tests"

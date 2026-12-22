@@ -1,9 +1,0 @@
-services:
-  main:
-    network_mode: none
-    volumes:
-      - records:/private:ro
-volumes:
-  records:
-    external: true
-    name: ${QCAL_VOLUME:-qcal-unconfigured}

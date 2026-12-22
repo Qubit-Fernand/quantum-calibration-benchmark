@@ -6,7 +6,7 @@ from urllib.request import urlopen
 
 
 def measure(action=None):
-    base = os.getenv("QCAL_URL", "http://simulator:8000")
+    base = os.getenv("QCAL_URL", "http://127.0.0.1:8000")
     path = "/state" if action is None else "/action"
     data = None if action is None else action.encode()
     with urlopen(base + path, data=data, timeout=120) as response:

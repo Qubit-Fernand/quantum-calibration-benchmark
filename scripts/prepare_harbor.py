@@ -14,9 +14,11 @@ def prepare(parent):
     task = run / TASK
     shutil.copytree(ROOT / "tasks" / TASK, task,
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
-    # Keep the numerical implementation single-sourced. Only the simulator and
-    # Oracle need it. Do not include ignored local runs, datasets or credentials.
-    for target in (task / "environment/simulator", task / "solution"):
+    # The simulator and verifier must use the same case. The Oracle only sees
+    # observations and receives no case parameters.
+    simulator = task / "environment/simulator"
+    shutil.copyfile(simulator / "case.json", task / "tests/case.json")
+    for target in (simulator, task / "solution", task / "tests"):
         for src in ("benchmarks/rabi_env.py", "rabi/rabi_demo.py",
                     "rabi/rabi_power.py", "rabi/rabi_overdispersed.py"):
             dest = target / src

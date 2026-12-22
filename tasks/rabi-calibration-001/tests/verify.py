@@ -1,11 +1,26 @@
-"""Score the read-only sidecar record, never an agent-supplied answer."""
+"""Replay the protected action log and perform independent validation once."""
 import json
 from pathlib import Path
 import sys
 
 
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "benchmarks"))
+import rabi_env as env
+
+
 def score(record):
-    state = record["state"]
+    status, actions = record["status"], record["actions"]
+    if status not in ("open", "invalid", "finished") or not isinstance(actions, list) or len(actions) > 5:
+        raise ValueError("Incomplete or invalid simulator record")
+    case = json.loads((HERE / "case.json").read_text())
+    state, truth = env.make_case(**case)
+    # Reconstruct the same synthetic scans from the fixed case, with the
+    # original action and budget checks. Never trust a supplied score or fit.
+    for action in actions:
+        outcome = env.execute(state, truth, case["seed"], env.d.dumps(action))
+    if state["terminated"] != (status == "finished"):
+        raise ValueError("Terminal status does not match the actions")
     history = state["observation"]["history"]
     metrics = dict(status=record["status"], scans=state["search_actions"],
                    total_shots=state["initial_shots"] + sum(h["shots"] for h in history),
@@ -14,23 +29,17 @@ def score(record):
         return False, dict(metrics, reason="no_terminal_action")
     if record["status"] == "invalid":
         return False, dict(metrics, reason=record["reason"])
-    if record["status"] != "finished" or not state["terminated"]:
-        raise ValueError("Incomplete simulator record")
 
-    outcome = record["outcome"]
     action = outcome["action"]
-    if not history or history[-1]["action"] != action or len(history) > 5:
-        raise ValueError("Inconsistent action history")
-    review_case = record["stratum"] in ("prerequisite_invalid", "budget_insufficient")
+    review_case = case["stratum"] in ("prerequisite_invalid", "budget_insufficient")
     if action["action"] == "request_review":
         reason = action["reason_code"]
-        return review_case and reason == record["stratum"], dict(metrics, status="review", reason=reason)
+        return review_case and reason == case["stratum"], dict(metrics, status="review", reason=reason)
     if action["action"] != "submit" or review_case:
         raise ValueError("Unexpected terminal action")
 
-    # The simulator already acquired the independent blocks. Do not resample.
     check = outcome["verification"]
-    error = abs(action["a_pi"] / record["truth"]["a_pi"] - 1)
+    error = abs(action["a_pi"] / truth["a_pi"] - 1)
     passed = check["accepted"] and check["blocks_acquired"] == 8 and error <= 0.02
     return passed, dict(metrics, status=check["status"], relative_error=error,
                         accepted=check["accepted"], verification_shots=check["shots"])

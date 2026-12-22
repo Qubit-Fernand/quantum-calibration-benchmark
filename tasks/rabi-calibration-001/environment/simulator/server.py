@@ -1,5 +1,6 @@
-"""One synthetic case per sidecar. Serialize actions and lock the first terminal decision."""
+"""One synthetic case per sandbox. Serialize actions and lock the first terminal decision."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
 from pathlib import Path
 import sys
 
@@ -8,17 +9,18 @@ import rabi_env as env
 
 
 class Trial:
-    def __init__(self, directory, seed=821000, stratum="partial"):
+    def __init__(self, directory):
         self.path = Path(directory) / "record.json"
         # A restart must never silently reset the budget or overwrite a submission.
         self.path.touch(exist_ok=False)
-        self.seed, self.stratum = seed, stratum
-        self.state, self.truth = env.make_case(seed, stratum)
+        case = json.loads(Path(__file__).with_name("case.json").read_text())
+        self.seed = case["seed"]
+        self.state, self.truth = env.make_case(**case)
+        self.actions = []
         self.save("open")
 
     def save(self, status, **details):
-        record = dict(status=status, stratum=self.stratum, seed=self.seed,
-                      truth=self.truth, state=self.state, **details)
+        record = dict(status=status, actions=self.actions, **details)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(env.d.dumps(record), encoding="utf-8")
         tmp.replace(self.path)
@@ -36,7 +38,14 @@ class Trial:
         try:
             if len(raw) > 16384:
                 raise env.d.ActionError("action_too_large")
-            outcome = env.execute(self.state, self.truth, self.seed, raw.decode())
+            text = raw.decode()
+            action, _, _ = env.validate(text, self.state)
+            if action["action"] == "scan":
+                env.execute(self.state, self.truth, self.seed, text)
+            else:
+                # Lock immediately. Only the independent verifier acquires validation blocks.
+                self.state["terminated"] = True
+            self.actions.append(action)
         except (env.d.ActionError, UnicodeDecodeError) as exc:
             self.state["terminated"] = True
             reason = str(exc).split(":")[0] if isinstance(exc, env.d.ActionError) else "invalid_encoding"
@@ -45,10 +54,7 @@ class Trial:
         except Exception:
             self.state["terminated"] = True
             raise
-        if self.state["terminated"]:
-            self.save("finished", outcome=outcome)
-        else:
-            self.save("open")
+        self.save("finished" if self.state["terminated"] else "open")
         return self.view()
 
 
@@ -90,4 +96,4 @@ def serve(address, directory):
 
 
 if __name__ == "__main__":
-    serve(("0.0.0.0", 8000), "/private")
+    serve(("127.0.0.1", 8000), "/private")

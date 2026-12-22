@@ -38,9 +38,14 @@ python -m pytest -q multiqubit/test_multiqubit.py benchmarks/test_benchmark.py
 
 [首题题面](tasks/rabi-calibration-001/instruction.md)采用单比特 Power Rabi 初扫覆盖不足的合成开发场景。固定种子 821000，供联调使用，场景和实现均公开。不要把这道题的参考解通过率当作模型评测结果。
 
-- [任务参数](tasks/rabi-calibration-001/task.toml)按 Harbor 0.31.0 的 schema 1.4 编写。暂定 Agent 时限 2 小时、2 CPU、4 GiB 内存、10 GiB 磁盘、无 GPU，独立验收时限 120 秒。模拟仪器时间和 shots 由测量服务另行计量。
-- [主环境](tasks/rabi-calibration-001/environment/docker-compose.yaml)将客户端与模拟器放在 Docker 内部网络。Agent 只能通过客户端读取公开状态、补测、提交或转人工。模拟器复用 `benchmarks/rabi_env.py`，一次提交即锁定，私有记录保存在每次试跑独享的 Docker 卷中。
-- [验收环境](tasks/rabi-calibration-001/tests/docker-compose.yaml)只读挂载同一卷。[判分脚本](tasks/rabi-calibration-001/tests/verify.py)复用提交时的独立验证结果，要求 8 个验证块通过且相对误差 ≤ 2%。分数写入 `/logs/verifier/reward.txt`，诊断写入同目录的 `metrics.json`。未提交或非法动作得 0 分，私有记录缺失或损坏会报错。
+仓库按 Harbor 标准定义 Task。平台通过适配接入 Harbor 任务，导入时只需对格式做少量转换，Task 定义保持不变。平台支持独立评分。
+
+当前使用一个任务沙箱运行 Agent 和测量服务，结束后再启动独立评分环境。任务无需自定义 Compose 文件或共享 Docker 卷。
+
+- [任务参数](tasks/rabi-calibration-001/task.toml)按 Harbor 0.31.0 的 schema 1.4 编写。Agent 时限 2 小时，独立评分时限 120 秒。模拟仪器时间和 shots 由实验协议另行计量。
+- [任务镜像](tasks/rabi-calibration-001/environment/Dockerfile)与[评分镜像](tasks/rabi-calibration-001/tests/Dockerfile)均基于固定摘要的 `python:3.11-slim-bookworm`，安装相同版本的 NumPy 和 SciPy。基础镜像在 Dockerfile 的 `FROM` 声明。`task.toml` 中的 `docker_image` 适合指向已构建的完整任务镜像，直接填入裸 Python 镜像会缺少客户端和启动配置。
+- [测量服务](tasks/rabi-calibration-001/environment/simulator/server.py)随任务镜像的 `ENTRYPOINT` 启动，监听 `127.0.0.1:8000`。服务以 `qcal` 用户运行，Agent 以 `agent` 用户操作 `/app/measurement.py`。模拟器源码和记录目录由 Linux 权限隔离。首次提交或转人工即锁定，非法动作立即终止。
+- Harbor 通过 `artifacts` 把 `/private/record.json` 交给[独立评分器](tasks/rabi-calibration-001/tests/verify.py)。该文件只记录动作、状态和非法动作原因。评分器用同一固定合成场景重放搜索动作，复核预算和证据，对合格提交执行一次 8 块独立验收。通过验收且相对误差 ≤ 2% 得 1 分。未提交或非法动作得 0 分，记录缺失或不一致会报错。结果写入 `/logs/verifier/reward.txt` 和 `metrics.json`。
 
 ### 本机检查与运行
 
@@ -50,27 +55,26 @@ python -m pytest -q multiqubit/test_multiqubit.py benchmarks/test_benchmark.py
 python -m pytest -q scripts/test_harbor.py
 ```
 
-[准备脚本](scripts/prepare_harbor.py)将任务模板和必要的数值源码组装到独立的 `.harbor/trial-*/rabi-calibration-001/` 中。源码只复制到模拟器和 Oracle 目录。**单独导出时使用组装后的目录**，直接复制 `tasks/` 会缺少数值依赖。以下静态检查需要 uv 和 Docker Compose。
+[准备脚本](scripts/prepare_harbor.py)将任务模板和必要的数值源码组装到独立的 `.harbor/trial-*/rabi-calibration-001/` 中。模拟器、评分器和 Oracle 复用同一套数值源码。场景参数只打包进模拟器与评分器。**单独导出时使用组装后的目录**，直接复制 `tasks/` 会缺少数值依赖。以下静态检查需要 uv 和 Docker Compose。
 
 ```bash
 run=$(python scripts/prepare_harbor.py)
 uvx --python 3.12 --from harbor==0.31.0 harbor lint --select ALL "$run/rabi-calibration-001"
 ```
 
-在可运行 Linux 容器的 Docker 主机上，执行以下入口即可准备新目录、创建独立卷并启动一次 Harbor Oracle 试跑。脚本调用已有的 `script_policy`，不调用模型。
+在可运行 Linux 容器的 Docker 主机上，执行以下入口即可准备新目录并启动一次 Harbor Oracle 试跑。脚本调用已有的 `script_policy`，不调用模型。
 
 ```bash
 ./scripts/run_harbor_oracle.sh
 ```
 
-每次调用会保留试跑目录、`logs/` 和私有卷，卷名记在 `volume.txt`。自行调度时每个 trial 必须创建新的 Docker 卷，并将卷名作为宿主进程变量 `QCAL_VOLUME` 传给 Harbor。模拟器拒绝复用已有记录的卷。不要把私有卷或试跑日志随任务分发。
+每次调用都会保留新的试跑目录和 `logs/`。准备脚本生成的是标准 Harbor 任务。接入平台时，以组装好的题目目录作为格式转换的输入，排除试跑日志。
 
-### 接入平台前待确认
+### 平台联调边界
 
-1. 数据集是否可直接导入组装后的 Harbor 目录，以及平台支持的 schema 版本。
-2. 沙箱是否支持 Compose 多容器、服务名解析和内部网络。若只允许单容器，可将模拟器独立部署后配置客户端的 `QCAL_URL`。
-3. 镜像架构、仓库、拉取方式及资源限额。当前从 Dockerfile 构建，基础镜像固定为多架构清单。接入远端模型还需配置受控出口，当前内部网络仅供本地参考策略联调。
-4. 能否启动独立验收器并按 trial 传递只读私有记录。跨主机部署需要平台提供等效的隔离存储。
+- 平台需要保留任务镜像的启动入口，按 `agent.user` 运行 Agent，并能让 Harbor 采集受保护的记录文件。若以 root 运行 Agent，同一沙箱内的文件权限无法保护场景参数。当前公开开发题仅供联调。
+- 当前参考策略通过本机回环接口完成任务，`network_mode = "no-network"`。若模型请求来自沙箱内部，接入时需要单独配置模型网关访问权限。外部推理无需在沙箱中加载模型权重。
+- 确定性重放只适用于这里的合成测量。真机评分需要保存可信的原始实验记录。
 
 ## 本地来源与维护
 
