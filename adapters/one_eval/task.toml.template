@@ -1,0 +1,23 @@
+[task]
+name = $name
+description = "Multi-qubit closed-loop quantum calibration"
+category = $category
+eval_type = "sandbox"
+tags = $tags
+
+[config]
+expected = "expected.json"
+agent_timeout = $agent_timeout
+verifier_timeout = $verifier_timeout
+max_turns = $max_turns
+sandbox_image = $sandbox_image
+artifacts = [{ source = "output", exclude = ["__pycache__", "*.pyc"] }]
+
+[config.default_pass_policy]
+mode = "weighted-score"
+pass_threshold = 1.0
+
+[[config.default_scorers]]
+scorer_slug = $scorer_slug
+weight = 1.0
+include_trajectory = false

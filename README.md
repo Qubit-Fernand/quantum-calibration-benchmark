@@ -11,6 +11,7 @@
 | [datasets/](datasets/README.md) | 评测前的题库，包含多比特任务的初始观测 |
 | [task_templates/](task_templates/) | 共享运行环境、单比特 Power Rabi 与多比特校准模板 |
 | `tasks/` | 本机生成的 540 道多比特 Harbor 测试题，含私有评测状态，Git 忽略整个目录 |
+| [adapters/one_eval/](adapters/one_eval/) | 将 Harbor 任务离线转换为 Agent Eval 数据集与独立评分器 |
 | [results/](results/README.md) | 运行后产生的本地输出，日志与评测结果默认不纳入 Git |
 | [scripts/](scripts/) | Harbor 批量转换、单题组装、试跑、集成测试与教学图生成 |
 | [docs/](docs/) | [Rabi 教学图](docs/figures/README.md)和[交互实验台](docs/interactive/README.md) |
@@ -73,9 +74,18 @@ python scripts/generate_harbor_tasks.py --private-root "$QCAL_PRIVATE_ROOT" --ch
 uvx --python 3.12 --from harbor==0.31.0 harbor lint --select ALL tasks/multiqubit-*
 ```
 
-**数据边界**　每题的 `environment/simulator/private_case.json` 和 `tests/private_case.json` 只包含本题编号和初始快照。Agent 通过回环测量服务查看公开状态并提交动作。独立评分器重放本题动作，拒绝跨题记录。生成目录、据此构建的镜像及其构建缓存均按私有数据处理，不要推送到公共仓库或公共镜像库。共享时仅分发模板、生成脚本和公开题库。平台导入前仍需做格式适配，并确认容器执行用户和文件权限。
+**数据边界**　每题的 `environment/simulator/private_case.json` 和 `tests/private_case.json` 只包含本题编号和初始快照。Agent 通过回环测量服务查看公开状态并提交动作。独立评分器重放本题动作，拒绝跨题记录。生成目录、据此构建的镜像及其构建缓存均按私有数据处理，不要推送到公共仓库或公共镜像库。共享时仅分发模板、生成脚本和公开题库。平台导入前需确认容器执行用户、文件权限和受保护的记录传递方式。
 
 **判分**　[独立评分器](task_templates/multiqubit/tests/verify.py)将两类题分开记录。校准题要求 4,096 shots 独立验收的单侧 95% 精确二项下界达到 0.90，且模拟器含读出误差的精确联合成功概率也达到 0.90。应转人工的题按前置条件无效或验证预算不足匹配原因。分别报告校准成功率与正确转人工率，避免把两者合并为校准成功率。转换与静态检查不运行模型或教师策略，测试题不附参考策略。
+
+## 离线转换为 Agent Eval 数据集
+
+准备好上面的 Harbor 任务后，运行[one-eval 转换器](adapters/one_eval/README.md)。它将 540 道题和独立评分器分别打包到 `results/one-eval/`，并生成校验报告。题面沿用 Harbor 原文，`expected.json` 只包含公开题号。私有快照由受信任的运行环境另行提供。两条命令都不会上传文件。
+
+```bash
+python adapters/one_eval/convert_tasks.py
+python adapters/one_eval/validate_package.py
+```
 
 ## Harbor 单比特联调示例
 
