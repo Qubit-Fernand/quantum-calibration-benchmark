@@ -2,10 +2,12 @@
   "axes": [
     {
       "name": "frequency_mhz",
-      "min": 6000,
-      "max": 6600
+      "min": 7220,
+      "max": 7820
     }
   ],
-  "budget": 480,
-  "answer_size": 6
+  "budget": 3000,
+  "max_scans": 26,
+  "answer_size": 6,
+  "fixed_power_dbm": -44
 }

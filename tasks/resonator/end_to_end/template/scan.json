@@ -1,0 +1,20 @@
+{
+  "axes": [
+    {
+      "name": "frequency_mhz",
+      "min": 7220,
+      "max": 7820
+    },
+    {
+      "name": "power_dbm",
+      "min": -44,
+      "max": -22,
+      "step": 2
+    }
+  ],
+  "budget": 7600,
+  "max_scans": 72,
+  "channels": 6,
+  "discovery_power_dbm": -44,
+  "window_mhz": 6
+}

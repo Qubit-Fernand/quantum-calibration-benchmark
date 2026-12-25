@@ -11,4 +11,4 @@
 | [0 → 1 跃迁](f01/prompts/instruction.md) | 3 | 180 | 估计 f₀₁，绝对误差 ≤ 0.5 MHz。 | [范围与预算](f01/template/scan.json) |
 | [0 → 2 双光子跃迁](f02/prompts/instruction.md) | 3 | 180 | 从驱动谱峰推算完整的 f₀₂，绝对误差 ≤ 1 MHz。直接提交峰位会判错。 | [范围与预算](f02/template/scan.json) |
 
-[生成与运行](../../README.md#扫描开发题) · [公共实验接口](../common/sweep/protocol.md) · [评分与重放](../../simulators/common/sweep.py) · [参考策略](../../evaluation/sweep_baseline.py)
+[生成题包](../README.md#扫描开发题) · [运行与判分](../../evaluation/README.md#扫描开发题) · [公共实验接口](../common/sweep/protocol.md) · [评分与重放](../../simulators/common/sweep.py) · [参考策略](../../evaluation/sweep_baseline.py)

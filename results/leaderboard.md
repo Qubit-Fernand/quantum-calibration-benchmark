@@ -11,4 +11,4 @@
 
 同分布测试集（`test_iid`）和分布外测试集（`test_ood`）各有 270 道题。每个测试集内，校准成功率以校准题为分母，正确转人工率以应转人工题为分母。
 
-[评测说明](../README.md) · [评分脚本](../tasks/pulse_calibration/multiqubit_flip/template/tests/verify.py)
+[评测说明](../evaluation/README.md#多比特判分) · [评分脚本](../tasks/pulse_calibration/multiqubit_flip/template/tests/verify.py)

@@ -11,7 +11,7 @@
 
 固定驱动频率、波形和时长。Agent 根据初扫决定是否补测，最终提交 π 脉冲振幅或请求人工复核。[评分器](power_rabi/template/tests/verify.py)重放动作并核验结果。当前使用固定种子的公开联调示例，独立于下方的批量测试集。
 
-在仓库根目录运行 `python tasks/prepare_harbor.py`。脚本把固定题面作为 Harbor 的 `instruction.md`，与模板、[参考策略](power_rabi/template/solution/solve.sh)和共享环境一起组装到 `.harbor/` 下。
+在仓库根目录运行 `python tasks/prepare_harbor.py`。脚本把固定题面作为 Harbor 的 `instruction.md`，与模板、[参考策略](power_rabi/template/solution/solve.sh)和共享环境一起组装到 `.harbor/` 下。详见[静态检查与 Oracle 试跑](../../evaluation/README.md#harbor-单比特联调示例)。
 
 ## 多比特翻转
 
@@ -19,6 +19,6 @@ Agent 需要翻转指定比特，同时保持旁观比特的指定初态。[评�
 
 批量生成器将每道题的公开提示词填入[题面模板](multiqubit_flip/template/instruction.md)，按 `case_id` 匹配私有初态。仅转换 `test_iid` 和 `test_ood` 各 270 道题。生成后的 `tasks/harbor/` 含私有状态，仅在本机保存。
 
-已有题包时，在仓库根目录运行 `python tasks/generate.py --private-root "$QCAL_PRIVATE_ROOT" --check` 核对内容。首次生成和数据准备见[仓库说明](../../README.md#批量生成多比特-harbor-测试题)。
+已有题包时，在仓库根目录运行 `python tasks/generate.py --private-root "$QCAL_PRIVATE_ROOT" --check` 核对内容。首次生成和数据准备见[出题说明](../README.md#批量生成多比特-harbor-测试题)。
 
 两类任务共用 [Harbor 环境和组装工具](../common/)。[one-eval 适配器](../../evaluation/adapters/one_eval/README.md)目前只转换多比特任务。

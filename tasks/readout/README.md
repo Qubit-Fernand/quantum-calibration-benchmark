@@ -10,4 +10,4 @@
 | --- | ---: | ---: | --- | --- |
 | [振幅和时长联合优化](optimization/prompts/instruction.md) | 3 | 110 | 提交归一化振幅和时长（ns），独立验收各态 4096 次，两态平均正确率 ≥ 94.5%。 | [范围与预算](optimization/template/scan.json) |
 
-[生成与运行](../../README.md#扫描开发题) · [公共实验接口](../common/sweep/protocol.md) · [评分与重放](../../simulators/common/sweep.py) · [参考策略](../../evaluation/sweep_baseline.py)
+[生成题包](../README.md#扫描开发题) · [运行与判分](../../evaluation/README.md#扫描开发题) · [公共实验接口](../common/sweep/protocol.md) · [评分与重放](../../simulators/common/sweep.py) · [参考策略](../../evaluation/sweep_baseline.py)

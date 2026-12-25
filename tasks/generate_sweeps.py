@@ -1,4 +1,4 @@
-"""Assemble the 18 public, reproducible scan exercises in an isolated development set."""
+"""Assemble the 21 public, reproducible scan exercises in an isolated development set."""
 import argparse
 from importlib import import_module
 import json
@@ -13,11 +13,11 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tasks.common.harbor import ROOT, bundle, write_task
 
-GROUPS = {"resonator": ("discovery", "punchout", "fitting"),
+GROUPS = {"resonator": ("discovery", "punchout", "fitting", "end_to_end"),
           "spectroscopy": ("f01", "f02"), "readout": ("optimization",)}
 SOURCE = ROOT / "tasks"
 SHARED = SOURCE / "common/sweep"
-DEST = ROOT / "outputs/harbor-dev-v1"
+DEST = ROOT / "outputs/harbor-dev-v2"
 
 
 def cases():
@@ -27,12 +27,14 @@ def cases():
             path = SOURCE / category / kind
             spec = json.loads((path / "template/scan.json").read_text())
             for level in range(3):
-                name = f"{category}-{kind}-dev-{level+1:03d}"
+                slug = kind.replace("_", "-")
+                name = f"{category}-{slug}-dev-{level+1:03d}"
                 public = dict(case_id=name, category=category, kind=kind, **spec)
                 if category != "resonator":
                     public["shots_per_state"] = (512, 192, 64)[level]
                 # Stable, per-case and independent of iteration order. Dev only.
-                seed = int.from_bytes(("v1-" + name).encode(), "big")
+                version = "v2" if category == "resonator" else "v1"
+                seed = int.from_bytes((version + "-" + name).encode(), "big")
                 rng = np.random.default_rng(seed)
                 device = model.device(kind, level, rng)
                 yield dict(public=public, level=level, device=device,
@@ -44,8 +46,10 @@ def package(case):
     public = case["public"]
     category, kind = public["category"], public["kind"]
     path = SOURCE / category / kind
-    files = bundle(SHARED, category, ("model",), instruction=path / "prompts/instruction.md")
-    files["instruction.md"] += (SHARED / "protocol.md").read_bytes()
+    modules = ("model", "workflow") if kind == "end_to_end" else ("model",)
+    files = bundle(SHARED, category, modules, instruction=path / "prompts/instruction.md")
+    if kind != "end_to_end":
+        files["instruction.md"] += (SHARED / "protocol.md").read_bytes()
     files["instruction.md"] += ("\n```json\n" + json.dumps(public, indent=2) + "\n```\n").encode()
     name = public["case_id"]
     files["task.toml"] = (files["task.toml"].decode().replace("__TASK_NAME__", name)
@@ -57,6 +61,8 @@ def package(case):
         files[f"{folder}/private_case.json"] = (json.dumps(case, allow_nan=False) + "\n").encode()
     files["solution/solve.sh"] = (SHARED / "solution/solve.sh").read_bytes()
     files["solution/solve.py"] = (ROOT / "evaluation/sweep_baseline.py").read_bytes()
+    if category == "resonator":
+        files["solution/resonator_baseline.py"] = (ROOT / "evaluation/resonator_baseline.py").read_bytes()
     return files
 
 

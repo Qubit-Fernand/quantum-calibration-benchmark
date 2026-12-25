@@ -1,6 +1,6 @@
 # 从 Harbor 离线导出 Agent Eval 数据集
 
-在仓库根目录使用 Python 3.11 和 [项目依赖](../../../requirements.txt)。先按[生成说明](../../../README.md#批量生成多比特-harbor-测试题)准备 `tasks/harbor/`。以下两条命令都只在本机运行，无需密钥、网络或 `ec`。
+在仓库根目录使用 Python 3.11 和 [项目依赖](../../../requirements.txt)。先按[生成说明](../../../tasks/README.md#批量生成多比特-harbor-测试题)准备 `tasks/harbor/`。以下两条命令都只在本机运行，无需密钥、网络或 `ec`。
 
 ```bash
 python evaluation/adapters/one_eval/convert_tasks.py

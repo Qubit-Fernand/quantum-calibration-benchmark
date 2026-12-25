@@ -2,16 +2,16 @@
   "axes": [
     {
       "name": "frequency_mhz",
-      "min": 6394,
-      "max": 6406
+      "min": 7289,
+      "max": 7295
     },
     {
       "name": "power_dbm",
-      "min": -40,
-      "max": -10,
-      "step": 3
+      "min": -44,
+      "max": -22,
+      "step": 2
     }
   ],
-  "budget": 420,
+  "budget": 840,
   "answer_size": 1
 }

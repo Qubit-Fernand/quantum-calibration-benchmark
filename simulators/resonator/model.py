@@ -1,47 +1,87 @@
-"""Synthetic transmission dips. Frequencies and full widths are in MHz."""
+"""Phenomenological complex transmission of a multiplexed readout line (MHz, dBm)."""
+import cmath
 import math
+
+REFERENCE_POWER = -44
+POWERS = tuple(range(REFERENCE_POWER, -21, 2))
+MAX_SHIFT = 0.10
+FIT_POWER = -38
 
 
 def device(kind, level, rng):
+    # Nominal design spacing only. These are not measurements from the report.
+    multiplexed = kind in ("discovery", "end_to_end")
+    nominal = (7290, 7380, 7470, 7560, 7655, 7750) if multiplexed else (7292,)
+    modes = []
+    for i, target in enumerate(nominal):
+        spread = 13 if multiplexed else 0.48
+        sign = -1 if level == 0 or (i + level) % 3 else 1
+        if not multiplexed and level == 2:
+            sign = 1
+        modes.append(dict(f0=target + rng.uniform(-spread, spread),
+                          width=rng.uniform(0.32, 0.62),
+                          coupling=rng.uniform(0.26, 0.50),
+                          asymmetry=rng.uniform(-0.24, 0.24),
+                          midpoint=int(rng.choice([-36, -34, -32, -30])) + rng.uniform(2.9, 3.2),
+                          shift=sign * rng.uniform(1.1, 1.85)))
+    return dict(modes=modes, phases=rng.uniform(0, 2*math.pi, 4).tolist())
+
+
+def resonance(mode, power):
+    """Smooth power-dependent displacement and broadening at punchout."""
+    fraction = 1 / (1 + math.exp((mode["midpoint"] - power) / 0.78))
+    return mode["f0"] + mode["shift"] * fraction, mode["width"] * (1 + 0.25 * fraction)
+
+
+def operating_power(mode):
+    reference, _ = resonance(mode, REFERENCE_POWER)
+    return max(p for p in POWERS if abs(resonance(mode, p)[0] - reference) <= MAX_SHIFT)
+
+
+def transmission(device, f, power):
+    # Cable delay, insertion loss, standing waves and asymmetric complex notches.
+    x = f - 7220
+    a, b, c, d = device["phases"]
+    db = (-31 - 0.018*x + 1.55*math.sin(x/18+a) + 0.86*math.sin(x/6+b)
+          + 0.38*math.sin(x/2.3+c) + 0.17*math.sin(x/0.95+d))
+    background = cmath.rect(10**(db/20), a - 0.19*x + 0.14*math.sin(x/14+b))
+    response = background
+    for mode in device["modes"]:
+        center, width = resonance(mode, power)
+        z = 2 * (f - center) / width
+        response *= 1 - mode["coupling"] * complex(1, mode["asymmetry"]) / complex(1, z)
+    return response, abs(background)
+
+
+def measure(kind, device, point, level, rng):
+    power = point[1] if len(point) == 2 else (FIT_POWER if kind == "fitting" else REFERENCE_POWER)
+    signal, gain = transmission(device, point[0], power)
+    noise = (0.007, 0.013, 0.022)[level] * gain * 10**(-(power - REFERENCE_POWER)/40)
+    if kind == "fitting":
+        noise /= 4  # Equivalent to 16 times as many independent averages.
+    return [round(float(v + rng.normal(0, noise)), 9) for v in (signal.real, signal.imag)]
+
+
+def fit_metrics(mode, power, freq, width):
+    center, true_width = resonance(mode, power)
+    error = abs(freq - center)
+    relative = abs(width / true_width - 1)
+    return dict(center_error_mhz=error, width_relative_error=relative,
+                fit_ok=error <= 0.05 and relative <= 0.12)
+
+
+def grade(kind, device, answer, rng):
+    modes = device["modes"]
     if kind == "discovery":
-        centers = sorted(6050 + i * 100 + rng.uniform(-35, 35) for i in range(6))
-        return dict(centers=centers, widths=rng.uniform(4, 9, 6).tolist(),
-                    depths=rng.uniform(0.25, 0.5, 6).tolist(), phase=rng.uniform(0, 6))
-    if kind == "punchout":
-        return dict(center=rng.uniform(6399, 6401), limit=int(rng.integers(3, 9)),
-                    width=rng.uniform(1.5, 2.6))
-    return dict(center=rng.uniform(6395, 6405), width=rng.uniform(1.4, 4.8),
-                depth=rng.uniform(0.3, 0.55), baseline=rng.uniform(0.93, 1.05))
-
-
-def dip(f, center, width):
-    return 1 / (1 + (2 * (f - center) / width) ** 2)
-
-
-def measure(kind, d, point, level, rng):
-    f = point[0]
-    if kind == "discovery":
-        value = 1 + 0.035 * math.sin(f / 31 + d["phase"])
-        for c, w, depth in zip(d["centers"], d["widths"], d["depths"]):
-            value -= depth * dip(f, c, w)
-    elif kind == "punchout":
-        index = (point[1] + 40) / 3
-        shift = min(4.0, 1.2 * max(0, index - d["limit"]))
-        value = 1 - (0.26 + index * 0.02) * dip(f, d["center"] + shift, d["width"])
-    else:
-        value = d["baseline"] - d["depth"] * dip(f, d["center"], d["width"])
-    return round(value + rng.normal(0, (0.003, 0.009, 0.018)[level]), 6)
-
-
-def grade(kind, d, answer, rng):
-    if kind == "discovery":
-        errors = [abs(f - c) for f, c in zip(sorted(answer), d["centers"])]
-        matched = sum(e <= 1.0 for e in errors)
+        errors = [abs(f - resonance(m, REFERENCE_POWER)[0])
+                  for f, m in zip(sorted(answer), modes)]
+        matched = sum(e <= 0.5 for e in errors)
         return matched == 6, dict(matched=matched, missed=6-matched, spurious=6-matched,
                                   max_error_mhz=max(errors))
     if kind == "punchout":
-        delta = answer[0] - (-40 + 3 * d["limit"])
+        delta = answer[0] - operating_power(modes[0])
         return delta == 0, dict(power_error_db=delta)
-    error = abs(answer[0] - d["center"])
-    relative = abs(answer[1] / d["width"] - 1)
-    return error <= 0.15 and relative <= 0.12, dict(center_error_mhz=error, width_relative_error=relative)
+    if kind == "fitting":
+        metrics = fit_metrics(modes[0], FIT_POWER, *answer)
+        return metrics["fit_ok"], metrics
+    raise ValueError("Unknown standalone resonator measurement")

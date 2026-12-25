@@ -1,7 +1,6 @@
 import json
-from simulators.common.sweep import InvalidAction, Sweep
+from simulators.common.sweep import InvalidAction, make_sweep
 
 
-class Episode(Sweep):
-    def __init__(self, root):
-        super().__init__(json.loads((root / "private_case.json").read_text()))
+def Episode(root):
+    return make_sweep(json.loads((root / "private_case.json").read_text()))
