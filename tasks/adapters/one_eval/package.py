@@ -11,10 +11,10 @@ from simulators.multiqubit.audit_dataset import check_observation
 from simulators.multiqubit.environment import SYSTEM, VERSION, strict_loads
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-HARBOR = ROOT / "task_templates/multiqubit"
-PUBLIC = ROOT / "datasets/multiqubit-v1"
-TASKS = ROOT / "tasks"
+ROOT = HERE.parents[2]
+HARBOR = ROOT / "tasks/templates/multiqubit"
+PUBLIC = ROOT / "tasks/prompts/multiqubit-v1"
+TASKS = ROOT / "tasks/harbor"
 DATASET = "qcal-multiqubit-v1.zip"
 SCORER = "qcal-multiqubit-v1-scorer.zip"
 SPLITS = ("test_iid", "test_ood")
@@ -41,9 +41,11 @@ def local_file(path):
     return path.read_bytes()
 
 
-def public_cases():
+def public_cases(splits=SPLITS):
     seen = set()
-    for split in SPLITS:
+    for split in splits:
+        if split not in (*SPLITS, "dev"):
+            raise ValueError("Unexpected split")
         rows = local_file(PUBLIC / split / "benchmark.jsonl").splitlines()
         if len(rows) != 270:
             raise ValueError(f"Expected 270 cases for {split}")
@@ -58,15 +60,15 @@ def public_cases():
                     or system["content"] != SYSTEM or user["role"] != "user"):
                 raise ValueError(f"Unexpected prompt format in {split} row {i}")
             check_observation(strict_loads(user["content"]))
-            name = f"multiqubit-{split[5:]}-{i:04d}"
+            name = f"multiqubit-{split.removeprefix('test_')}-{i:04d}"
             yield dict(task=name, split=split, case_id=cid), system["content"], user["content"]
 
 
-def dataset_files(settings, tasks=TASKS):
+def dataset_files(settings, tasks=TASKS, *, dev=False):
     """Never walk the Harbor tree or open a private snapshot."""
-    if tasks.is_symlink():
+    if tasks.parent.is_symlink() or tasks.is_symlink():
         raise ValueError("Refusing symlinked Harbor root")
-    cases = list(public_cases())
+    cases = list(public_cases(("dev",)) if dev else public_cases())
     index = list(map(strict_loads, local_file(tasks / "manifest.jsonl").splitlines()))
     if index != [entry for entry, _, _ in cases]:
         raise ValueError("Harbor manifest differs from public splits")

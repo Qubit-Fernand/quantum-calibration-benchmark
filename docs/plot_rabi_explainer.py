@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties
 import numpy as np
 
-OUT = Path(__file__).resolve().parents[1] / 'docs' / 'figures'
+OUT = Path(__file__).resolve().parent / 'figures'
 OUT.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({'font.family':'Times New Roman','font.size':16,
                      'text.usetex':True,'axes.linewidth':.8,

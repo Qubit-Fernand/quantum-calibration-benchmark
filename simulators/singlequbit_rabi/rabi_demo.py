@@ -614,7 +614,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="Generate a noisy episode, datasets and candidate scores")
-    run.add_argument("--output", type=Path, default=Path("results/rabi-demo"))
+    run.add_argument("--output", type=Path, default=Path("outputs/rabi-demo"))
     run.add_argument("--seed", type=int, default=20261021)
     evaluate = sub.add_parser("evaluate", help="Evaluate one JSON action from a saved snapshot")
     evaluate.add_argument("--cases", type=Path, required=True)

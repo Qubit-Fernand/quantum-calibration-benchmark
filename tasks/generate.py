@@ -8,15 +8,15 @@ import subprocess
 import sys
 import tempfile
 
-from prepare_harbor import ROOT, bundle, write_task
-
-sys.path.insert(0, str(ROOT))
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tasks.prepare_harbor import ROOT, bundle, write_task
 from simulators.multiqubit.audit_dataset import check_observation
 from simulators.multiqubit.build_dataset import digest
 from simulators.multiqubit.environment import CalibrationEnv, VERSION, dumps, strict_loads
 
-PUBLIC = ROOT / "datasets/multiqubit-v1"
-OUTPUT = ROOT / "tasks"
+PUBLIC = ROOT / "tasks/prompts/multiqubit-v1"
+OUTPUT = ROOT / "tasks/harbor"
 SPLITS = ("test_iid", "test_ood")
 
 
@@ -86,15 +86,15 @@ def check_task(directory, files):
 
 
 def convert(private_root, check=False):
-    if OUTPUT.is_symlink() or (ROOT / ".harbor").is_symlink():
+    if OUTPUT.parent.is_symlink() or OUTPUT.is_symlink() or (ROOT / ".harbor").is_symlink():
         raise ValueError("Use local directories for private tasks and staging")
     if (ROOT / ".git").exists():
-        for name in ("tasks/probe/task.toml", ".harbor/probe/task.toml"):
+        for name in ("tasks/harbor/probe/task.toml", ".harbor/probe/task.toml"):
             subprocess.run(["git", "check-ignore", "-q", name], cwd=ROOT, check=True)
-        if subprocess.check_output(["git", "ls-files", "tasks", ".harbor"], cwd=ROOT):
+        if subprocess.check_output(["git", "ls-files", "tasks/harbor", ".harbor"], cwd=ROOT):
             raise ValueError("Refusing to write to a tracked output tree")
     if not check and OUTPUT.exists() and any(OUTPUT.iterdir()):
-        raise FileExistsError("tasks/ already populated. Use --check or move it aside first.")
+        raise FileExistsError("tasks/harbor/ already populated. Use --check or move it aside first.")
     cases = list(matched_cases(private_root))
     base = bundle("multiqubit", "multiqubit", ("environment", "simulator"))
     dest = OUTPUT

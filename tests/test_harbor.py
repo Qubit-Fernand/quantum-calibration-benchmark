@@ -9,8 +9,8 @@ from urllib.request import urlopen
 
 import pytest
 
-from prepare_harbor import TASK, bundle, prepare, write_task
-from generate_harbor_tasks import multiqubit_task
+from tasks.prepare_harbor import TASK, bundle, prepare, write_task
+from tasks.generate import multiqubit_task
 from simulators.multiqubit.build_dataset import make_task
 from simulators.multiqubit.environment import CalibrationEnv
 from simulators.multiqubit.simulator import zero_noise_device

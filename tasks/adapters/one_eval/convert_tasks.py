@@ -10,9 +10,9 @@ import tempfile
 import zipfile
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from adapters.one_eval.package import DATASET, ROOT, SCORER, Settings, dataset_files, scorer_files
-from adapters.one_eval.validate_package import inspect_packages, output_dir, validate
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tasks.adapters.one_eval.package import DATASET, ROOT, SCORER, Settings, dataset_files, scorer_files
+from tasks.adapters.one_eval.validate_package import inspect_packages, output_dir, validate
 
 
 def write_zip(path, files):
@@ -40,6 +40,7 @@ def convert(settings, output_name="one-eval"):
         return report
     tasks, _ = dataset_files(settings)
     scorer = scorer_files()
+    dest.parent.mkdir(mode=0o700, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix="one-eval-stage-", dir=dest.parent))
     write_zip(stage / DATASET, tasks)
     write_zip(stage / SCORER, scorer)

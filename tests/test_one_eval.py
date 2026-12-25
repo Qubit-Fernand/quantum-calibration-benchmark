@@ -6,9 +6,9 @@ import zipfile
 
 import pytest
 
-from adapters.one_eval import package
-from adapters.one_eval.convert_tasks import write_zip
-from adapters.one_eval.validate_package import check_zip, output_dir
+from tasks.adapters.one_eval import package
+from tasks.adapters.one_eval.convert_tasks import write_zip
+from tasks.adapters.one_eval.validate_package import check_zip, output_dir
 from simulators.multiqubit.build_dataset import make_task
 from simulators.multiqubit.environment import CalibrationEnv
 from simulators.multiqubit.simulator import zero_noise_device
@@ -103,3 +103,35 @@ def test_standalone_replay(sample, tmp_path):
     assert b"Wrong trial case" in run().stderr
     (script.parents[1] / "expected.json").write_text(json.dumps({"case_id": "b" * 24}))
     assert b"Wrong verifier snapshot" in run().stderr
+
+
+def test_scorer_rejects_untrusted_or_interrupted_record(sample, tmp_path):
+    """An interrupted write is an infrastructure error and a symlink is not evidence."""
+    from tasks.prepare_harbor import write_task
+    import sys
+
+    scorer = tmp_path / "scorer"
+    write_task(scorer, package.scorer_files())
+    folder = tmp_path / "artifacts/output"
+    folder.mkdir(parents=True)
+    record = folder / "record.json"
+    record.write_text(json.dumps(dict(case_id=CID, status="processing", actions=[])))
+    link = tmp_path / "linked"
+    link.mkdir()
+    (link / "output").symlink_to(folder, target_is_directory=True)
+    env = dict(os.environ, QCAL_PRIVATE_CASE=str(sample / NAME / "tests/private_case.json"))
+    code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from scorer import score
+for path, reason in [(sys.argv[2], 'Incomplete measurement record'),
+                     (sys.argv[3], 'Missing or unsafe measurement record')]:
+    try:
+        score('I passed', {'case_id':'a'*24}, {'artifacts_dir':path})
+    except ValueError as exc:
+        assert reason in str(exc)
+    else:
+        raise AssertionError('Accepted incomplete or untrusted artifact')
+"""
+    subprocess.run([sys.executable, "-I", "-c", code, scorer, folder.parent, link],
+                   env=env, cwd=tmp_path, check=True, timeout=60)

@@ -3,16 +3,14 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Machine-specific baseline runners and local compatibility links.
-/benchmarks/
+# Local verification outputs for the interactive demo.
 /docs/interactive/verification/
 
-# Only the guide is public. Keep run logs, snapshots and evaluator state local.
-/results/*
-!/results/README.md
+# Keep all local run outputs and evaluator state out of Git.
+/outputs/
 /.harbor/
 
 # Generated Harbor packages contain private simulator and verifier inputs.
-/tasks/
+/tasks/harbor/
 **/evaluator_private/
 **/private_case.json

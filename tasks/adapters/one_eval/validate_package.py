@@ -12,16 +12,16 @@ import tomllib
 import zipfile
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from adapters.one_eval.package import (
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tasks.adapters.one_eval.package import (
     DATASET, ROOT, SCORER, Settings, dataset_files, local_file, scorer_files, strict_loads,
 )
 
 
 def output_dir(name):
     if not re.fullmatch(r"one-eval(?:-[a-zA-Z0-9_-]+)?", name):
-        raise ValueError("Use one-eval or one-eval-<suffix> under results/")
-    path = ROOT / "results" / name
+        raise ValueError("Use one-eval or one-eval-<suffix> under outputs/")
+    path = ROOT / "outputs" / name
     if path.parent.is_symlink() or path.is_symlink():
         raise ValueError("Refusing symlinked output")
     return path

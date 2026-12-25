@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMPLATES = ROOT / "task_templates"
+TEMPLATES = ROOT / "tasks/templates"
 TASK = "rabi-calibration-001"
 COMMON = (
     "environment/Dockerfile", "environment/.dockerignore", "environment/client/measurement.py",
