@@ -6,9 +6,9 @@ import zipfile
 
 import pytest
 
-from tasks.adapters.one_eval import package
-from tasks.adapters.one_eval.convert_tasks import write_zip
-from tasks.adapters.one_eval.validate_package import check_zip, output_dir
+from evaluation.adapters.one_eval import package
+from evaluation.adapters.one_eval.convert_tasks import write_zip
+from evaluation.adapters.one_eval.validate_package import check_zip, output_dir
 from simulators.multiqubit.build_dataset import make_task
 from simulators.multiqubit.environment import CalibrationEnv
 from simulators.multiqubit.simulator import zero_noise_device
@@ -107,7 +107,7 @@ def test_standalone_replay(sample, tmp_path):
 
 def test_scorer_rejects_untrusted_or_interrupted_record(sample, tmp_path):
     """An interrupted write is an infrastructure error and a symlink is not evidence."""
-    from tasks.prepare_harbor import write_task
+    from tasks.common.harbor import write_task
     import sys
 
     scorer = tmp_path / "scorer"

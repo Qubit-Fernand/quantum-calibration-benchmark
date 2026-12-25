@@ -3,8 +3,8 @@
 在仓库根目录使用 Python 3.11 和 [项目依赖](../../../requirements.txt)。先按[生成说明](../../../README.md#批量生成多比特-harbor-测试题)准备 `tasks/harbor/`。以下两条命令都只在本机运行，无需密钥、网络或 `ec`。
 
 ```bash
-python tasks/adapters/one_eval/convert_tasks.py
-python tasks/adapters/one_eval/validate_package.py
+python evaluation/adapters/one_eval/convert_tasks.py
+python evaluation/adapters/one_eval/validate_package.py
 ```
 
 ## 输出和复核

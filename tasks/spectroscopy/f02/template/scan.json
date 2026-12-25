@@ -1,0 +1,11 @@
+{
+  "axes": [
+    {
+      "name": "frequency_mhz",
+      "min": 4820,
+      "max": 4920
+    }
+  ],
+  "budget": 180,
+  "answer_size": 1
+}

@@ -1,0 +1,17 @@
+{
+  "axes": [
+    {
+      "name": "frequency_mhz",
+      "min": 6394,
+      "max": 6406
+    },
+    {
+      "name": "power_dbm",
+      "min": -40,
+      "max": -10,
+      "step": 3
+    }
+  ],
+  "budget": 420,
+  "answer_size": 1
+}

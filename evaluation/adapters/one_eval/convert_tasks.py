@@ -11,8 +11,8 @@ import zipfile
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tasks.adapters.one_eval.package import DATASET, ROOT, SCORER, Settings, dataset_files, scorer_files
-from tasks.adapters.one_eval.validate_package import inspect_packages, output_dir, validate
+from evaluation.adapters.one_eval.package import DATASET, ROOT, SCORER, Settings, dataset_files, scorer_files
+from evaluation.adapters.one_eval.validate_package import inspect_packages, output_dir, validate
 
 
 def write_zip(path, files):

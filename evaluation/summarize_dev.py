@@ -9,8 +9,8 @@ import numpy as np
 
 from dev_baselines import POLICIES, checked_output, require, strict_loads
 from run_dev_acceptance import read, table, save
-from tasks.adapters.one_eval.package import Settings, dataset_files, scorer_files
-from tasks.adapters.one_eval.validate_package import check_zip
+from evaluation.adapters.one_eval.package import Settings, dataset_files, scorer_files
+from evaluation.adapters.one_eval.validate_package import check_zip
 
 
 def load(path):

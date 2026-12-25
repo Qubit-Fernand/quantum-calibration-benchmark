@@ -15,11 +15,11 @@ from zipfile import ZipFile
 
 from dev_baselines import (POLICIES, checked_output, direct, dumps, load_dev,
                            policy, require, strict_loads, check_observation)
-from tasks.prepare_harbor import bundle, write_task
-from tasks.generate import multiqubit_task
-from tasks.adapters.one_eval.package import Settings, dataset_files, scorer_files
-from tasks.adapters.one_eval.convert_tasks import write_zip
-from tasks.adapters.one_eval.validate_package import check_zip
+from tasks.common.harbor import write_task
+from tasks.pulse_calibration.multiqubit_flip.generate import multiqubit_bundle, multiqubit_task
+from evaluation.adapters.one_eval.package import Settings, dataset_files, scorer_files
+from evaluation.adapters.one_eval.convert_tasks import write_zip
+from evaluation.adapters.one_eval.validate_package import check_zip
 from simulators.multiqubit.environment import CalibrationEnv
 
 
@@ -46,7 +46,7 @@ def prepare(source, out):
     out.mkdir(mode=0o700, parents=True)
     harbor = out / "harbor"
     harbor.mkdir()
-    base = bundle("multiqubit", "multiqubit", ("environment", "simulator"))
+    base = multiqubit_bundle()
     index, scores = [], []
     for task, row, case in cases:
         files = multiqubit_task(base, task, "dev", row, case["initial"])

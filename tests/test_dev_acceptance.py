@@ -7,14 +7,14 @@ import pytest
 
 from dev_baselines import POLICIES, checked_output, direct, policy
 from audit_dev_difficulty import min_count, probe
-from tasks.prepare_harbor import bundle, write_task
-from tasks.generate import multiqubit_task
+from tasks.common.harbor import write_task
+from tasks.pulse_calibration.multiqubit_flip.generate import multiqubit_bundle, multiqubit_task
 from run_dev_acceptance import child_env, grade, save, verify_trial
-from tasks.adapters.one_eval import package
+from evaluation.adapters.one_eval import package
 from simulators.multiqubit.build_dataset import make_task
 from simulators.multiqubit.environment import CalibrationEnv, VERIFY_SHOTS, interval
 from simulators.multiqubit.simulator import zero_noise_device
-from tasks.templates.multiqubit.tests.verify import score
+from tasks.pulse_calibration.multiqubit_flip.template.tests.verify import score
 from test_harbor import act, read_state, synthetic_trial
 
 
@@ -104,7 +104,7 @@ def test_synthetic_end_to_end(tmp_path, monkeypatch):
     env = fixture_env()
     row = dict(case_id=cid, prompt=env.prompt())
     index = dict(task=name, split="dev", case_id=cid)
-    base = bundle("multiqubit", "multiqubit", ("environment", "simulator"))
+    base = multiqubit_bundle()
     source = tmp_path / "harbor"
     source.mkdir()
     write_task(source / name, multiqubit_task(base, name, "dev", row, env.snapshot()))

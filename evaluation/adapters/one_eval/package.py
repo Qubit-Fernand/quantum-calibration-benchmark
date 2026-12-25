@@ -7,13 +7,12 @@ import re
 from string import Template
 import tomllib
 
+from tasks.pulse_calibration.multiqubit_flip import PUBLIC, TEMPLATE as HARBOR
 from simulators.multiqubit.audit_dataset import check_observation
 from simulators.multiqubit.environment import SYSTEM, VERSION, strict_loads
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-HARBOR = ROOT / "tasks/templates/multiqubit"
-PUBLIC = ROOT / "tasks/prompts/multiqubit-v1"
 TASKS = ROOT / "tasks/harbor"
 DATASET = "qcal-multiqubit-v1.zip"
 SCORER = "qcal-multiqubit-v1-scorer.zip"

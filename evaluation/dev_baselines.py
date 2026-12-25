@@ -16,9 +16,10 @@ from simulators.multiqubit.environment import (
 )
 from simulators.multiqubit.audit_dataset import check_observation
 from simulators.multiqubit.build_dataset import digest
+from tasks.pulse_calibration.multiqubit_flip import PUBLIC
 
 POLICIES = ("initial", "amplitude", "teacher")
-DEV = ROOT / "tasks/prompts/multiqubit-v1/dev/benchmark.jsonl"
+DEV = PUBLIC / "dev/benchmark.jsonl"
 
 
 def require(ok, message):

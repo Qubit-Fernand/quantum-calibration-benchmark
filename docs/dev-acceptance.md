@@ -4,7 +4,7 @@
 
 ## 输入与开始方式
 
-在仓库根目录使用 Python 3.11 及[项目依赖](../requirements.txt)。建议对齐[评分依赖版本](../tasks/adapters/one_eval/scorer/requirements.txt)。绘图另需 Matplotlib 和带有 mathptmx、dvipng 的 LaTeX 环境。将 `QCAL_PRIVATE_ROOT` 指向本机与公开 Dev 集匹配的原始数据目录。需要其中的 `sha256.json`、`dev/benchmark.jsonl`、`dev/evaluator_private/cases.jsonl` 和用于事后比对的 `dev/evaluator_private/teacher_rollouts.jsonl`。
+在仓库根目录使用 Python 3.11 及[项目依赖](../requirements.txt)。建议对齐[评分依赖版本](../evaluation/adapters/one_eval/scorer/requirements.txt)。绘图另需 Matplotlib 和带有 mathptmx、dvipng 的 LaTeX 环境。将 `QCAL_PRIVATE_ROOT` 指向本机与公开 Dev 集匹配的原始数据目录。需要其中的 `sha256.json`、`dev/benchmark.jsonl`、`dev/evaluator_private/cases.jsonl` 和用于事后比对的 `dev/evaluator_private/teacher_rollouts.jsonl`。
 
 ```bash
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MKL_NUM_THREADS=1
@@ -30,7 +30,7 @@ python -m pytest -q
 uvx --offline --python 3.12 --from harbor==0.31.0 harbor lint --select ALL outputs/dev-acceptance/harbor/multiqubit-dev-*
 python tasks/generate.py --private-root "$QCAL_PRIVATE_ROOT" --check
 uvx --offline --python 3.12 --from harbor==0.31.0 harbor lint --select ALL tasks/harbor/multiqubit-*
-python tasks/adapters/one_eval/validate_package.py
+python evaluation/adapters/one_eval/validate_package.py
 ```
 
 ## 策略和指标

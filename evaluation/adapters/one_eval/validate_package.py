@@ -13,7 +13,7 @@ import zipfile
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from tasks.adapters.one_eval.package import (
+from evaluation.adapters.one_eval.package import (
     DATASET, ROOT, SCORER, Settings, dataset_files, local_file, scorer_files, strict_loads,
 )
 

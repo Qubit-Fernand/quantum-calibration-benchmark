@@ -25,7 +25,7 @@
 
 ## 本机资料
 
-- [转换与评分约定](../tasks/adapters/one_eval/README.md)
-- [原测量服务](../tasks/templates/common/environment/simulator/server.py)和[客户端](../tasks/templates/common/environment/client/measurement.py)
-- [评分入口](../tasks/adapters/one_eval/scorer/scorer.py)与[原重放逻辑](../tasks/templates/multiqubit/tests/verify.py)
+- [转换与评分约定](../evaluation/adapters/one_eval/README.md)
+- [原测量服务](../tasks/common/environment/simulator/server.py)和[客户端](../tasks/common/environment/client/measurement.py)
+- [评分入口](../evaluation/adapters/one_eval/scorer/scorer.py)与[原重放逻辑](../tasks/pulse_calibration/multiqubit_flip/template/tests/verify.py)
 - [离线复现步骤](dev-acceptance.md)

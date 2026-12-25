@@ -9,8 +9,9 @@ from urllib.request import urlopen
 
 import pytest
 
-from tasks.prepare_harbor import TASK, bundle, prepare, write_task
-from tasks.generate import multiqubit_task
+from tasks.common.harbor import write_task
+from tasks.pulse_calibration.power_rabi.generate import TASK, prepare
+from tasks.pulse_calibration.multiqubit_flip.generate import multiqubit_bundle, multiqubit_task
 from simulators.multiqubit.build_dataset import make_task
 from simulators.multiqubit.environment import CalibrationEnv
 from simulators.multiqubit.simulator import zero_noise_device
@@ -149,7 +150,7 @@ def synthetic_trial(tmp_path, *, prerequisite="ready", limited=False):
     config.update(prerequisite=prerequisite, budget_limited=limited)
     env = CalibrationEnv(zero_noise_device(2), config, seed)
     row = {"case_id": "synthetic", "prompt": env.prompt()}
-    files = multiqubit_task(bundle("multiqubit", "multiqubit", ("environment", "simulator")),
+    files = multiqubit_task(multiqubit_bundle(),
                             "sample", "synthetic", row, env.snapshot())
     (tmp_path / "private").mkdir()
     task = tmp_path / "sample"

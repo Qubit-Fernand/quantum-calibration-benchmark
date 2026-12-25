@@ -1,1 +1,1 @@
-"""Build calibration tasks and export them to evaluation platforms."""
+"""Build calibration tasks and assemble Harbor packages."""
